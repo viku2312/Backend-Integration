@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Store with Backend</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+
+  <!-- Header -->
+  <header class="bg-blue-600 text-white p-4 flex flex-col sm:flex-row sm:justify-between sm:items-center">
+    <h1 class="text-2xl font-bold">My Store</h1>
+    <input type="text" id="searchInput" placeholder="Search products..."
+      class="mt-2 sm:mt-0 p-2 rounded w-full sm:w-64 text-black" />
+  </header>
+
+  <!-- Layout -->
+  <div class="flex flex-col lg:flex-row">
+
+    <!-- Sidebar Filters -->
+    <aside class="bg-white w-full lg:w-1/4 p-4 shadow-md">
+      <h2 class="text-lg font-semibold mb-4">Filters</h2>
+      
+      <label class="block mb-2">Category</label>
+      <select id="categoryFilter" class="w-full border rounded p-2 mb-4">
+        <option value="all">All</option>
+      </select>
+      
+      <label class="block mb-2">Price Range</label>
+      <input type="range" id="priceFilter" min="0" max="1000" value="1000" class="w-full mb-2">
+      <p id="priceValue" class="text-sm text-gray-600">Max: $1000</p>
+
+      <label class="block mt-4 mb-2">Sort By</label>
+      <select id="sortFilter" class="w-full border rounded p-2">
+        <option value="default">Default</option>
+        <option value="low-high">Price: Low to High</option>
+        <option value="high-low">Price: High to Low</option>
+      </select>
+    </aside>
+
+    <!-- Product Grid -->
+    <main id="productList" class="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 flex-1">
+      <p class="col-span-full text-center text-gray-600">Loading products...</p>
+    </main>
+  </div>
+
+  <!-- Contact Form -->
+  <section class="p-6 bg-white mt-6 max-w-2xl mx-auto rounded shadow">
+    <h2 class="text-2xl font-bold text-center mb-4">Contact Us</h2>
+    <form id="contactForm" class="space-y-4">
+      <div>
+        <label class="block font-semibold">Name</label>
+        <input type="text" id="name" class="w-full p-2 border rounded" placeholder="Enter your name">
+        <small class="error text-red-500 text-sm hidden"></small>
+      </div>
+      <div>
+        <label class="block font-semibold">Email</label>
+        <input type="email" id="email" class="w-full p-2 border rounded" placeholder="Enter your email">
+        <small class="error text-red-500 text-sm hidden"></small>
+      </div>
+      <div>
+        <label class="block font-semibold">Message</label>
+        <textarea id="message" rows="4" class="w-full p-2 border rounded" placeholder="Write your message"></textarea>
+        <small class="error text-red-500 text-sm hidden"></small>
+      </div>
+      <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700">Send Message</button>
+    </form>
+    <p id="successMsg" class="text-center mt-4"></p>
+  </section>
+
+  <!-- JavaScript -->
+  <script>
+    let products = [];
+    const productList = document.getElementById("productList");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const priceFilter = document.getElementById("priceFilter");
+    const priceValue = document.getElementById("priceValue");
+    const sortFilter = document.getElementById("sortFilter");
+
+    // Fetch products from FakeStore API
+    async function fetchProducts() {
+      try {
+        const res = await fetch("https://fakestoreapi.com/products");
+        products = await res.json();
+        loadCategories(products);
+        displayProducts(products);
+      } catch (error) {
+        productList.innerHTML = "<p class='col-span-full text-center text-red-600'>Failed to load products</p>";
+      }
+    }
+
+    // Load categories dynamically
+    function loadCategories(items) {
+      const categories = ["all", ...new Set(items.map(p => p.category))];
+      categoryFilter.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join("");
+    }
+
+    // Display products
+    function displayProducts(items) {
+      productList.innerHTML = "";
+      if (items.length === 0) {
+        productList.innerHTML = "<p class='col-span-full text-center text-gray-600'>No products found</p>";
+        return;
+      }
+      items.forEach(p => {
+        const div = document.createElement("div");
+        div.classList.add("bg-white", "p-4", "rounded", "shadow", "text-center");
+        div.innerHTML = `
+          <img src="${p.image}" alt="${p.title}" class="w-full h-40 object-contain mb-2">
+          <h4 class="font-bold text-sm truncate">${p.title}</h4>
+          <p class="text-gray-500">${p.category}</p>
+          <p class="text-blue-600 font-semibold">$${p.price}</p>
+        `;
+        productList.appendChild(div);
+      });
+    }
+
+    // Filtering Logic
+    function filterProducts() {
+      let filtered = products.filter(p =>
+        p.title.toLowerCase().includes(searchInput.value.toLowerCase()) &&
+        (categoryFilter.value === "all" || p.category === categoryFilter.value) &&
+        p.price <= priceFilter.value
+      );
+
+      if (sortFilter.value === "low-high") {
+        filtered.sort((a, b) => a.price - b.price);
+      } else if (sortFilter.value === "high-low") {
+        filtered.sort((a, b) => b.price - a.price);
+      }
+
+      displayProducts(filtered);
+    }
+
+    // Event Listeners
+    searchInput.addEventListener("input", filterProducts);
+    categoryFilter.addEventListener("change", filterProducts);
+    priceFilter.addEventListener("input", () => {
+      priceValue.textContent = `Max: $${priceFilter.value}`;
+      filterProducts();
+    });
+    sortFilter.addEventListener("change", filterProducts);
+
+    // Initial Load
+    fetchProducts();
+
+    // ---------------- Contact Form with Backend ----------------
+    const form = document.getElementById("contactForm");
+    const nameInput = document.getElementById("name");
+    const emailInput = document.getElementById("email");
+    const messageInput = document.getElementById("message");
+    const successMsg = document.getElementById("successMsg");
+
+    function showError(input, message) {
+      const error = input.nextElementSibling;
+      error.innerText = message;
+      error.classList.remove("hidden");
+    }
+
+    function clearError(input) {
+      const error = input.nextElementSibling;
+      error.innerText = "";
+      error.classList.add("hidden");
+    }
+
+    function validateEmail(email) {
+      const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return re.test(email.toLowerCase());
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let valid = true;
+
+      if (nameInput.value.trim() === "") {
+        showError(nameInput, "Name is required");
+        valid = false;
+      } else clearError(nameInput);
+
+      if (emailInput.value.trim() === "") {
+        showError(emailInput, "Email is required");
+        valid = false;
+      } else if (!validateEmail(emailInput.value.trim())) {
+        showError(emailInput, "Enter a valid email");
+        valid = false;
+      } else clearError(emailInput);
+
+      if (messageInput.value.trim() === "") {
+        showError(messageInput, "Message is required");
+        valid = false;
+      } else clearError(messageInput);
+
+      if (valid) {
+        try {
+          const response = await fetch("https://jsonplaceholder.typicode.com/posts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: nameInput.value,
+              email: emailInput.value,
+              message: messageInput.value
+            })
+          });
+
+          const data = await response.json();
+          console.log("Server Response:", data);
+
+          successMsg.className = "text-green-600 text-center";
+          successMsg.innerText = "✅ Message sent successfully (Dummy Backend)";
+          form.reset();
+        } catch (error) {
+          successMsg.className = "text-red-600 text-center";
+          successMsg.innerText = "❌ Failed to send message!";
+        }
+      }
+    });
+  </script>
+</body>
+</html>
